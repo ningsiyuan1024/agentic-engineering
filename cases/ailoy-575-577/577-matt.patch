@@ -1,0 +1,146 @@
+diff --git a/bindings/node/src/model.rs b/bindings/node/src/model.rs
+index 8fccbce..4b8f75d 100644
+--- a/bindings/node/src/model.rs
++++ b/bindings/node/src/model.rs
+@@ -30,11 +30,7 @@ use ailoy::{
+     },
+     tool::ToolDesc,
+ };
+-use futures::{
+-    StreamExt as _,
+-    future::BoxFuture,
+-    stream::{self, BoxStream},
+-};
++use futures::{StreamExt as _, future::BoxFuture, stream::BoxStream};
+ use napi::{
+     Env, JsValue, Status, ValueType,
+     bindgen_prelude::{
+@@ -219,8 +215,7 @@ impl InferLangModel for JsModel {
+         options: &LangModelOptions,
+     ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+         let Some(infer_stream) = self.infer_stream.clone() else {
+-            let output = self.infer(messages, tools, options);
+-            return stream::once(async move { output.await.map(MessageDeltaOutput::from) }).boxed();
++            return self.infer_as_stream(messages, tools, options);
+         };
+         let args = infer_args_of(messages, tools, options);
+         async_stream::try_stream! {
+diff --git a/bindings/python/src/model.rs b/bindings/python/src/model.rs
+index 9f6c18f..4f3094a 100644
+--- a/bindings/python/src/model.rs
++++ b/bindings/python/src/model.rs
+@@ -30,11 +30,7 @@ use ailoy::{
+     },
+     tool::ToolDesc,
+ };
+-use futures::{
+-    StreamExt as _,
+-    future::BoxFuture,
+-    stream::{self, BoxStream},
+-};
++use futures::{StreamExt as _, future::BoxFuture, stream::BoxStream};
+ use pyo3::{
+     exceptions::{PyStopAsyncIteration, PyValueError},
+     prelude::*,
+@@ -176,8 +172,7 @@ impl InferLangModel for PyModel {
+     ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+         let streams = Python::attach(|py| self.0.bind(py).hasattr("infer_stream"));
+         if !matches!(streams, Ok(true)) {
+-            let output = self.infer(messages, tools, options);
+-            return stream::once(async move { output.await.map(MessageDeltaOutput::from) }).boxed();
++            return self.infer_as_stream(messages, tools, options);
+         }
+ 
+         let model = self.0.clone();
+diff --git a/docs/content/sdk/models.mdx b/docs/content/sdk/models.mdx
+index 5999874..e2f3296 100644
+--- a/docs/content/sdk/models.mdx
++++ b/docs/content/sdk/models.mdx
+@@ -478,7 +478,9 @@ pub trait InferLangModel: Send + Sync {
+         messages: &[Message],
+         tools: &[ToolDesc],
+         options: &LangModelOptions,
+-    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>>;
++    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
++        self.infer_as_stream(messages, tools, options)
++    }
+ }
+ 
+ // Register it:
+@@ -491,7 +493,7 @@ LangModelProvider::custom(|org: &str, name: Option<&str>| -> anyhow::Result<Arc<
+ | Method | Required | Description |
+ | --- | --- | --- |
+ | `infer(messages, tools, options)` | Yes | Returns the model's whole reply as a [`MessageOutput`](/docs/sdk/types/#messageoutput). In Python and Node.js it may return an awaitable or a promise of one. |
+-| `infer_stream(messages, tools, options)` (`inferStream`) | Python and Node.js: no. Rust: yes | Yields the reply in pieces as [`MessageDeltaOutput`](/docs/sdk/types/#messagedeltaoutput)s. Without it, streaming returns `infer`'s reply as one piece. A Python model that has it matches `StreamingCustomLangModel`. |
++| `infer_stream(messages, tools, options)` (`inferStream`) | No | Yields the reply in pieces as [`MessageDeltaOutput`](/docs/sdk/types/#messagedeltaoutput)s. Without it, streaming returns `infer`'s reply as one piece. A Python model that has it matches `StreamingCustomLangModel`. |
+ 
+ | Argument | Type | Description |
+ | --- | --- | --- |
+diff --git a/src/agent/rt.rs b/src/agent/rt.rs
+index 93dcc3f..e70b7c0 100644
+--- a/src/agent/rt.rs
++++ b/src/agent/rt.rs
+@@ -584,10 +584,7 @@ fn middle_truncate(s: &str, max_chars: usize) -> String {
+ mod tests {
+     use std::{collections::VecDeque, sync::Mutex as StdMutex};
+ 
+-    use futures::{
+-        future::BoxFuture,
+-        stream::{self, BoxStream},
+-    };
++    use futures::future::BoxFuture;
+ 
+     use super::*;
+     use crate::agent::context::IMAGE_PLACEHOLDER;
+@@ -628,16 +625,6 @@ mod tests {
+             let output = self.next(messages);
+             Box::pin(async move { output })
+         }
+-
+-        fn infer_stream(
+-            &self,
+-            messages: &[Message],
+-            _: &[ToolDesc],
+-            _: &LangModelOptions,
+-        ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+-            let output = self.next(messages).map(MessageDeltaOutput::from);
+-            Box::pin(stream::once(async move { output }))
+-        }
+     }
+ 
+     fn answer(text: &str) -> anyhow::Result<MessageOutput> {
+@@ -792,7 +779,7 @@ mod tests {
+     }
+ 
+     #[tokio::test]
+-    async fn test_run_stream_matches_run() {
++    async fn test_run_stream_matches_run_with_an_infer_only_model() {
+         let name = "test-agent-run-stream";
+         let (_, spec) = scripted(name, [calls(&[("c1", "echo")]), answer("done")]);
+         let mut agent = Agent::try_new(spec).await.unwrap();
+diff --git a/src/model/infer_lang_model.rs b/src/model/infer_lang_model.rs
+index 655d6a6..ab00ab8 100644
+--- a/src/model/infer_lang_model.rs
++++ b/src/model/infer_lang_model.rs
+@@ -72,5 +72,20 @@ pub trait InferLangModel: Send + Sync {
+         messages: &[Message],
+         tools: &[ToolDesc],
+         options: &LangModelOptions,
+-    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>>;
++    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
++        self.infer_as_stream(messages, tools, options)
++    }
++
++    /// Wrap one inference result as a single delta, including its finish reason and usage.
++    fn infer_as_stream(
++        &self,
++        messages: &[Message],
++        tools: &[ToolDesc],
++        options: &LangModelOptions,
++    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
++        let output = self.infer(messages, tools, options);
++        Box::pin(futures::stream::once(async move {
++            output.await.map(Into::into)
++        }))
++    }
+ }

@@ -48,6 +48,8 @@ flowchart TD
 | [Lauren Tan](workflows/pstack.md) | 原生 pstack · Skills / Playbooks / Principles | — |
 | [Addy Osmani](workflows/addy.md) | 原生 Agent Skills | — |
 
+[三条线处理同一组 Ailoy 工单：九份实现、共同验收与匿名评审](cases/ailoy-575-577/README.md)
+
 四条生产线独立运行，共享任务池、基础设施及观测评测标准。每条生产线的主 Agent 自主选择本体系的 Skills，不预设固定 Skill Chain，也不默认混用其他体系。记录实际 Skill 调用、工程产物、验证结果、人工介入、成本与 PR 结果，事后评估路由和交付质量。
 
 20 项架构决策已确定，运行时尚未接入。各生产线采用作者原生验证机制，统一观测而非统一质量门禁。

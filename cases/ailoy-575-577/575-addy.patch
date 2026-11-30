@@ -1,0 +1,133 @@
+diff --git a/README.md b/README.md
+index db76926..dc7eedb 100644
+--- a/README.md
++++ b/README.md
+@@ -162,7 +162,7 @@ virtx = "0.2"
+ ```rust
+ use ailoy::{
+     agent::AgentBuilder,
+-    message::{Message, Part, Role},
++    message::{Part, Role},
+ };
+ use futures::StreamExt as _;
+ use virtx::{Client, Files as _, SandboxCreateArgs};
+@@ -183,7 +183,7 @@ async fn main() -> anyhow::Result<()> {
+         .build()
+         .await?;
+ 
+-    let query = Message::new(Role::User).with_contents([Part::text("Create a bar chart comparing the populations of European countries and save it to /artifacts/population.png.")]);
++    let query = "Create a bar chart comparing the populations of European countries and save it to /artifacts/population.png.";
+     let mut stream = agent.run(query);
+     while let Some(output) = stream.next().await {
+         let message = output?.message;
+diff --git a/examples/hello/rust/main.rs b/examples/hello/rust/main.rs
+index 3dbacaa..f5f2577 100644
+--- a/examples/hello/rust/main.rs
++++ b/examples/hello/rust/main.rs
+@@ -12,7 +12,7 @@ use std::io::Write as _;
+ 
+ use ailoy::{
+     agent::{Agent, AgentSpec},
+-    message::{Message, Part, Role},
++    message::{Part, Role},
+ };
+ use futures::StreamExt as _;
+ 
+@@ -29,8 +29,7 @@ async fn main() -> anyhow::Result<()> {
+     let mut agent = Agent::try_new(AgentSpec::new(&model)).await?;
+     println!("model  {model}\n");
+ 
+-    let query = Message::new(Role::User).with_contents([Part::text(QUERY)]);
+-    let mut stream = agent.run(query);
++    let mut stream = agent.run(QUERY);
+     while let Some(output) = stream.next().await {
+         let output = output?;
+         let message = &output.message;
+diff --git a/src/agent/rt.rs b/src/agent/rt.rs
+index 93dcc3f..58b4bbb 100644
+--- a/src/agent/rt.rs
++++ b/src/agent/rt.rs
+@@ -169,12 +169,17 @@ impl Agent {
+     }
+ 
+     /// Run one turn, yielding each model message and tool result as it completes.
++    /// A string supplies one user text part; pass a [`Message`] for structured input.
+     ///
+     /// If the model fails before its first message of the turn, `query` is taken back out
+     /// of the history, so the agent can be run again. What the model's API refuses in a tool
+     /// result goes back to the model as an error saying so, once per batch. A reply the
+     /// model's output limit cut short is yielded and then ends the turn with an error.
+-    pub fn run(&mut self, query: Message) -> BoxStream<'_, anyhow::Result<MessageOutput>> {
++    pub fn run(
++        &mut self,
++        query: impl Into<Message>,
++    ) -> BoxStream<'_, anyhow::Result<MessageOutput>> {
++        let query = query.into();
+         Box::pin(async_stream::try_stream! {
+             self.begin_turn(query).await;
+             let mut committed = false;
+@@ -230,8 +235,9 @@ impl Agent {
+     /// end of a message.
+     pub fn run_stream(
+         &mut self,
+-        query: Message,
++        query: impl Into<Message>,
+     ) -> BoxStream<'_, anyhow::Result<MessageDeltaOutput>> {
++        let query = query.into();
+         Box::pin(async_stream::try_stream! {
+             self.begin_turn(query).await;
+             let mut committed = false;
+@@ -765,7 +771,7 @@ mod tests {
+         let (model, spec) = scripted(name, [calls(&[("c1", "echo")]), answer("done")]);
+         let mut agent = Agent::try_new(spec).await.unwrap();
+ 
+-        let outputs: Vec<_> = agent.run(user("hi")).map(Result::unwrap).collect().await;
++        let outputs: Vec<_> = agent.run("hi").map(Result::unwrap).collect().await;
+         assert_eq!(
+             roles(
+                 &outputs
+@@ -787,6 +793,7 @@ mod tests {
+             ]
+         );
+         assert_eq!(text_of(&agent.history()[0]), "Be brief.");
++        assert_eq!(text_of(&agent.history()[1]), "hi");
+         // The second call sees the tool result.
+         assert_eq!(model.seen.lock().unwrap()[1].len(), 4);
+     }
+@@ -798,11 +805,12 @@ mod tests {
+         let mut agent = Agent::try_new(spec).await.unwrap();
+ 
+         let deltas: Vec<_> = agent
+-            .run_stream(user("hi"))
++            .run_stream(String::from("hi"))
+             .map(Result::unwrap)
+             .collect()
+             .await;
+         assert_eq!(deltas.len(), 3);
++        assert_eq!(text_of(&agent.history()[1]), "hi");
+         assert_eq!(
+             roles(agent.history()),
+             [
+diff --git a/src/message/message.rs b/src/message/message.rs
+index 3bfdb4b..33bba67 100644
+--- a/src/message/message.rs
++++ b/src/message/message.rs
+@@ -68,6 +68,18 @@ pub struct Message {
+     pub signature: Option<String>,
+ }
+ 
++impl From<&str> for Message {
++    fn from(text: &str) -> Self {
++        Self::from(text.to_owned())
++    }
++}
++
++impl From<String> for Message {
++    fn from(text: String) -> Self {
++        Self::new(Role::User).with_contents([Part::text(text)])
++    }
++}
++
+ impl Message {
+     pub fn new(role: Role) -> Self {
+         Self {

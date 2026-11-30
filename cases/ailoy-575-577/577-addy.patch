@@ -1,0 +1,153 @@
+diff --git a/bindings/node/src/model.rs b/bindings/node/src/model.rs
+index 8fccbce..4b8f75d 100644
+--- a/bindings/node/src/model.rs
++++ b/bindings/node/src/model.rs
+@@ -30,11 +30,7 @@ use ailoy::{
+     },
+     tool::ToolDesc,
+ };
+-use futures::{
+-    StreamExt as _,
+-    future::BoxFuture,
+-    stream::{self, BoxStream},
+-};
++use futures::{StreamExt as _, future::BoxFuture, stream::BoxStream};
+ use napi::{
+     Env, JsValue, Status, ValueType,
+     bindgen_prelude::{
+@@ -219,8 +215,7 @@ impl InferLangModel for JsModel {
+         options: &LangModelOptions,
+     ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+         let Some(infer_stream) = self.infer_stream.clone() else {
+-            let output = self.infer(messages, tools, options);
+-            return stream::once(async move { output.await.map(MessageDeltaOutput::from) }).boxed();
++            return self.infer_as_stream(messages, tools, options);
+         };
+         let args = infer_args_of(messages, tools, options);
+         async_stream::try_stream! {
+diff --git a/bindings/python/src/model.rs b/bindings/python/src/model.rs
+index 9f6c18f..4f3094a 100644
+--- a/bindings/python/src/model.rs
++++ b/bindings/python/src/model.rs
+@@ -30,11 +30,7 @@ use ailoy::{
+     },
+     tool::ToolDesc,
+ };
+-use futures::{
+-    StreamExt as _,
+-    future::BoxFuture,
+-    stream::{self, BoxStream},
+-};
++use futures::{StreamExt as _, future::BoxFuture, stream::BoxStream};
+ use pyo3::{
+     exceptions::{PyStopAsyncIteration, PyValueError},
+     prelude::*,
+@@ -176,8 +172,7 @@ impl InferLangModel for PyModel {
+     ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+         let streams = Python::attach(|py| self.0.bind(py).hasattr("infer_stream"));
+         if !matches!(streams, Ok(true)) {
+-            let output = self.infer(messages, tools, options);
+-            return stream::once(async move { output.await.map(MessageDeltaOutput::from) }).boxed();
++            return self.infer_as_stream(messages, tools, options);
+         }
+ 
+         let model = self.0.clone();
+diff --git a/src/agent/rt.rs b/src/agent/rt.rs
+index 93dcc3f..3482176 100644
+--- a/src/agent/rt.rs
++++ b/src/agent/rt.rs
+@@ -584,10 +584,7 @@ fn middle_truncate(s: &str, max_chars: usize) -> String {
+ mod tests {
+     use std::{collections::VecDeque, sync::Mutex as StdMutex};
+ 
+-    use futures::{
+-        future::BoxFuture,
+-        stream::{self, BoxStream},
+-    };
++    use futures::future::BoxFuture;
+ 
+     use super::*;
+     use crate::agent::context::IMAGE_PLACEHOLDER;
+@@ -628,16 +625,6 @@ mod tests {
+             let output = self.next(messages);
+             Box::pin(async move { output })
+         }
+-
+-        fn infer_stream(
+-            &self,
+-            messages: &[Message],
+-            _: &[ToolDesc],
+-            _: &LangModelOptions,
+-        ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+-            let output = self.next(messages).map(MessageDeltaOutput::from);
+-            Box::pin(stream::once(async move { output }))
+-        }
+     }
+ 
+     fn answer(text: &str) -> anyhow::Result<MessageOutput> {
+@@ -791,6 +778,24 @@ mod tests {
+         assert_eq!(model.seen.lock().unwrap()[1].len(), 4);
+     }
+ 
++    #[tokio::test]
++    async fn infer_only_model_streams_one_delta_or_one_error() {
++        let model = ScriptedModel::default();
++        model.outputs.lock().unwrap().push_back(answer("hello"));
++        let options = LangModelOptions::default();
++        let mut stream = model.infer_stream(&[], &[], &options);
++        let output = stream.next().await.unwrap().unwrap().finish().unwrap();
++        assert_eq!(text_of(&output.message), "hello");
++        assert!(stream.next().await.is_none());
++
++        let mut stream = model.infer_stream(&[], &[], &options);
++        assert_eq!(
++            stream.next().await.unwrap().unwrap_err().to_string(),
++            "the script has run out"
++        );
++        assert!(stream.next().await.is_none());
++    }
++
+     #[tokio::test]
+     async fn test_run_stream_matches_run() {
+         let name = "test-agent-run-stream";
+diff --git a/src/model/infer_lang_model.rs b/src/model/infer_lang_model.rs
+index 655d6a6..b74860f 100644
+--- a/src/model/infer_lang_model.rs
++++ b/src/model/infer_lang_model.rs
+@@ -1,4 +1,8 @@
+-use futures::{future::BoxFuture, stream::BoxStream};
++use futures::{
++    StreamExt,
++    future::BoxFuture,
++    stream::{self, BoxStream},
++};
+ use schemars::JsonSchema;
+ use serde::{Deserialize, Serialize};
+ 
+@@ -66,11 +70,24 @@ pub trait InferLangModel: Send + Sync {
+         options: &LangModelOptions,
+     ) -> BoxFuture<'static, anyhow::Result<MessageOutput>>;
+ 
+-    /// Run the model and yield its output as deltas while it is generated.
++    /// Yield native deltas when supported, otherwise the completed output as one delta.
+     fn infer_stream(
+         &self,
+         messages: &[Message],
+         tools: &[ToolDesc],
+         options: &LangModelOptions,
+-    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>>;
++    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
++        self.infer_as_stream(messages, tools, options)
++    }
++
++    /// Stream the completed inference result when the underlying model has no streaming API.
++    fn infer_as_stream(
++        &self,
++        messages: &[Message],
++        tools: &[ToolDesc],
++        options: &LangModelOptions,
++    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
++        let output = self.infer(messages, tools, options);
++        stream::once(async move { output.await.map(MessageDeltaOutput::from) }).boxed()
++    }
+ }

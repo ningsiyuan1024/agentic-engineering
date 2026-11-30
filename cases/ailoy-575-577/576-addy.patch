@@ -1,0 +1,251 @@
+diff --git a/bindings/node/__test__/index.spec.mjs b/bindings/node/__test__/index.spec.mjs
+index 3fb2648..312947a 100644
+--- a/bindings/node/__test__/index.spec.mjs
++++ b/bindings/node/__test__/index.spec.mjs
+@@ -258,7 +258,7 @@ test('a tool that throws answers with the error, and the turn goes on', async (t
+   for await (const output of agent.run({ role: 'user', contents: [{ type: 'text', text: '2 + 3?' }] })) {
+     outputs.push(output)
+   }
+-  assert.equal(outputs[1].message.contents[0].value, 'error: no adding today')
++  assert.deepEqual(outputs[1].message.contents[0], { type: 'text', text: 'error: no adding today' })
+   assert.equal(outputs.length, 3)
+ })
+ 
+diff --git a/bindings/node/src/tool.rs b/bindings/node/src/tool.rs
+index 30b8175..0e58c30 100644
+--- a/bindings/node/src/tool.rs
++++ b/bindings/node/src/tool.rs
+@@ -9,12 +9,7 @@
+ 
+ use std::sync::Arc;
+ 
+-use ailoy::{
+-    datatype::Value,
+-    message::{FinishReason, Message, MessageOutput, Part, Role},
+-    tool::ToolFunc,
+-};
+-use futures::StreamExt as _;
++use ailoy::{datatype::Value, tool::ToolFunc, tool_func};
+ use napi::{
+     Status,
+     bindgen_prelude::{FromNapiValue, Promise},
+@@ -60,25 +55,11 @@ impl<T: DeserializeOwned + Send + 'static> FromNapiValue for Returned<T> {
+     }
+ }
+ 
+-/// A throw or rejection becomes the result `"error: ..."` instead of ending the turn, so the
+-/// model can try differently.
++/// Callback failures become tool results so the model can recover.
+ pub fn tool_func(func: Callback) -> ToolFunc {
+     let func = Arc::new(func);
+-    ToolFunc::new(move |args, id| {
+-        let func = func.clone();
+-        futures::stream::once(async move {
+-            let value = call(&func, args)
+-                .await
+-                .unwrap_or_else(|e| Value::string(format!("error: {e}")));
+-            MessageOutput {
+-                message: Message::new(Role::Tool)
+-                    .with_contents([Part::value(value)])
+-                    .with_id(id),
+-                finish_reason: FinishReason::Stop {},
+-                usage: None,
+-            }
+-        })
+-        .boxed()
++    tool_func!(async |args: Value| -> Result<Value, String> with [func = func.clone()] {
++        call(&func, args).await
+     })
+ }
+ 
+diff --git a/bindings/python/src/tool.rs b/bindings/python/src/tool.rs
+index 1da3317..7dbb43a 100644
+--- a/bindings/python/src/tool.rs
++++ b/bindings/python/src/tool.rs
+@@ -10,36 +10,23 @@
+ 
+ use std::sync::Arc;
+ 
+-use ailoy::{
+-    datatype::Value,
+-    message::{FinishReason, Message, MessageOutput, Part, Role},
+-    tool::ToolFunc,
+-};
+-use futures::StreamExt as _;
++use ailoy::{datatype::Value, tool::ToolFunc, tool_func};
+ use pyo3::{prelude::*, types::PyDict};
+ use pyo3_async_runtimes::{TaskLocals, into_future_with_locals, tokio::get_current_locals};
+ 
+ use crate::convert::{from_py, to_py};
+ 
+-/// A raise becomes the result `"error: ValueError: ..."` instead of ending the turn, so the
+-/// model can try differently.
++/// Callback failures become tool results so the model can recover.
+ pub fn tool_func(func: Py<PyAny>) -> ToolFunc {
+     let func = Arc::new(func);
+-    ToolFunc::new(move |args, id| {
+-        let func = func.clone();
+-        futures::stream::once(async move {
+-            let value = call(func, args)
+-                .await
+-                .unwrap_or_else(|e| Value::string(format!("error: {e}")));
+-            MessageOutput {
+-                message: Message::new(Role::Tool)
+-                    .with_contents([Part::value(value)])
+-                    .with_id(id),
+-                finish_reason: FinishReason::Stop {},
+-                usage: None,
+-            }
++    tool_func!(async |args: Value| -> Result<Value, String> with [func = func.clone()] {
++        call(func, args).await.map_err(|error| {
++            Python::attach(|py| {
++                error.value(py).str()
++                    .map(|message| message.to_string())
++                    .unwrap_or_else(|_| error.to_string())
++            })
+         })
+-        .boxed()
+     })
+ }
+ 
+diff --git a/bindings/python/tests/test_ailoy.py b/bindings/python/tests/test_ailoy.py
+index 8f35e95..28f866a 100644
+--- a/bindings/python/tests/test_ailoy.py
++++ b/bindings/python/tests/test_ailoy.py
+@@ -323,8 +323,8 @@ async def test_a_tool_that_raises_answers_with_the_error():
+     desc = tool("broken", broken)
+     agent = await AgentBuilder(MODEL).tool(desc).build()
+     outputs = await run(agent, 'broken {"city": "Jeju"}')
+-    value = outputs[1]["message"]["contents"][0]["value"]
+-    assert value.startswith("error: RuntimeError: no data for Jeju")
++    part = outputs[1]["message"]["contents"][0]
++    assert part == {"type": "text", "text": "error: no data for Jeju"}
+ 
+ 
+ async def test_run_stream_yields_deltas():
+diff --git a/src/agent/rt.rs b/src/agent/rt.rs
+index 93dcc3f..0f7a39f 100644
+--- a/src/agent/rt.rs
++++ b/src/agent/rt.rs
+@@ -19,7 +19,7 @@ use crate::{
+     datatype::Value,
+     message::{Delta as _, FinishReason, Message, MessageDeltaOutput, MessageOutput, Part, Role},
+     model::{InferLangModel, LangModelOptions, RequestRefused, create_lang_model},
+-    tool::{ToolDesc, ToolFunc, create_tool, r#impl::get_web_search_tool_factory},
++    tool::{ToolDesc, ToolFunc, create_tool, r#impl::get_web_search_tool_factory, tool_error},
+ };
+ 
+ /// Per-part size limit for tool results, past which the middle is cut out.
+@@ -484,12 +484,6 @@ fn restore_results(history: &mut [Message], saved: Vec<Message>) {
+     history[from..].clone_from_slice(&saved);
+ }
+ 
+-fn tool_error(id: String, text: impl Into<String>) -> Message {
+-    Message::new(Role::Tool)
+-        .with_contents([Part::text(text)])
+-        .with_id(id)
+-}
+-
+ /// Run one tool call to its result, the last message its stream yields.
+ ///
+ /// Whatever goes wrong (an unknown tool, a missing sandbox, a panic) becomes the result,
+diff --git a/src/tool/func.rs b/src/tool/func.rs
+index 349098b..db36708 100644
+--- a/src/tool/func.rs
++++ b/src/tool/func.rs
+@@ -93,6 +93,12 @@ impl ToolFunc {
+     }
+ }
+ 
++pub(crate) fn tool_error(id: String, reason: impl std::fmt::Display) -> Message {
++    Message::new(Role::Tool)
++        .with_contents([Part::text(format!("error: {reason}"))])
++        .with_id(id)
++}
++
+ /// Wrapping helpers used by the [`crate::tool_func!`] macro to turn user output
+ /// (a [`Value`]/[`Message`], an async future of one, or a stream of them) into
+ /// the canonical `BoxStream<_, MessageOutput>` shape.
+@@ -100,6 +106,15 @@ impl ToolFunc {
+ pub mod __private {
+     use super::*;
+ 
++    pub fn result_message<E: std::fmt::Display>(id: String, result: Result<Value, E>) -> Message {
++        match result {
++            Ok(value) => Message::new(Role::Tool)
++                .with_contents([Part::value(value)])
++                .with_id(id),
++            Err(reason) => tool_error(id, reason),
++        }
++    }
++
+     pub fn value_to_stream(id: String, value: Value) -> BoxStream<'static, MessageOutput> {
+         stream::once(std::future::ready(MessageOutput {
+             message: Message::new(Role::Tool)
+@@ -185,6 +200,10 @@ pub mod __private {
+ /// tool_func!(|args: Value, id: String, sandbox: &Sandbox| -> Message { … })
+ /// ```
+ ///
++/// Fallible pure tools can return `Result<Value, E>` with a displayable error,
++/// either synchronously or asynchronously. A failure yields one tool text part
++/// containing `error: <reason>` and keeps the original call ID.
++///
+ /// Async — closure body is `async`-awaitable:
+ ///
+ /// ```ignore
+@@ -217,6 +236,25 @@ pub mod __private {
+ /// ```
+ #[macro_export]
+ macro_rules! tool_func {
++    (|$args:ident : Value| -> Result<Value, $error:ty> $body:block) => {
++        $crate::tool_func!(|input: Value, id: String| -> Message {
++            let f = |$args: $crate::datatype::Value| -> Result<$crate::datatype::Value, $error> { $body };
++            $crate::tool::__private::result_message(id, f(input))
++        })
++    };
++
++    (async |$args:ident : Value| -> Result<Value, $error:ty> $body:block) => {
++        $crate::tool_func!(async |$args: Value| -> Result<Value, $error> with [] $body)
++    };
++
++    (async |$args:ident : Value| -> Result<Value, $error:ty>
++        with [$($cap:ident = $expr:expr),* $(,)?] $body:block) => {
++        $crate::tool_func!(async |$args: Value, id: String| -> Message with [$($cap = $expr),*] {
++            let result: Result<$crate::datatype::Value, $error> = (async move $body).await;
++            $crate::tool::__private::result_message(id, result)
++        })
++    };
++
+     // ─── sync, pure ───────────────────────────────────────────────────────
+     (|$args:ident : Value| -> Value $body:block) => {
+         $crate::tool::ToolFunc::new(
+@@ -410,6 +448,29 @@ mod tests {
+     use super::*;
+     use crate::test_sandbox;
+ 
++    #[tokio::test]
++    async fn a_fallible_tool_returns_a_value_or_an_error_text_with_its_call_id() {
++        let f = tool_func!(|args: Value| -> Result<Value, &'static str> {
++            let text = args.as_str().ok_or("expected a string")?;
++            Ok(Value::string(text))
++        });
++        for (args, succeeds) in [(Value::string("ok"), true), (Value::object_empty(), false)] {
++            let mut stream = f.call_pure(args, "c1").unwrap();
++            let message = stream.next().await.unwrap().message;
++            assert_eq!(message.role, Role::Tool);
++            assert_eq!(message.id.as_deref(), Some("c1"));
++            if succeeds {
++                assert_eq!(message.contents[0].as_value(), Some(&Value::string("ok")));
++            } else {
++                assert_eq!(
++                    message.contents[0].as_text(),
++                    Some("error: expected a string")
++                );
++            }
++            assert!(stream.next().await.is_none());
++        }
++    }
++
+     #[tokio::test]
+     async fn test_sync_value() {
+         let sandbox = test_sandbox().await;

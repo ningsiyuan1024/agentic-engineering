@@ -1,0 +1,174 @@
+diff --git a/README.md b/README.md
+index db76926..593bcf6 100644
+--- a/README.md
++++ b/README.md
+@@ -162,7 +162,7 @@ virtx = "0.2"
+ ```rust
+ use ailoy::{
+     agent::AgentBuilder,
+-    message::{Message, Part, Role},
++    message::{Part, Role},
+ };
+ use futures::StreamExt as _;
+ use virtx::{Client, Files as _, SandboxCreateArgs};
+@@ -183,8 +183,7 @@ async fn main() -> anyhow::Result<()> {
+         .build()
+         .await?;
+ 
+-    let query = Message::new(Role::User).with_contents([Part::text("Create a bar chart comparing the populations of European countries and save it to /artifacts/population.png.")]);
+-    let mut stream = agent.run(query);
++    let mut stream = agent.run("Create a bar chart comparing the populations of European countries and save it to /artifacts/population.png.");
+     while let Some(output) = stream.next().await {
+         let message = output?.message;
+         if message.role == Role::Assistant {
+diff --git a/bindings/node/src/convert.rs b/bindings/node/src/convert.rs
+index 1c00c6c..828478f 100644
+--- a/bindings/node/src/convert.rs
++++ b/bindings/node/src/convert.rs
+@@ -3,7 +3,7 @@
+ //! A [`Message`] crosses both ways as the JSON ailoy writes, `{ role: 'assistant', ... }`,
+ //! except that bytes (an embedded image) are a `Buffer` rather than base64.
+ 
+-use ailoy::message::{Message, Part, Role};
++use ailoy::message::Message;
+ use napi::{
+     Env, JsValue, ValueType,
+     bindgen_prelude::{FromNapiValue, ToNapiValue, Unknown},
+@@ -43,7 +43,7 @@ pub fn from_js<T: DeserializeOwned>(env: &Env, value: Unknown<'_>, what: &str) -
+ pub fn query(env: &Env, value: Unknown<'_>) -> Result<Message> {
+     if value.get_type().map_err(|e| invalid(e.reason))? == ValueType::String {
+         let text: String = from_js(env, value, "a string")?;
+-        return Ok(Message::new(Role::User).with_contents([Part::text(text)]));
++        return Ok(Message::from(text));
+     }
+     from_js(env, value, "a message")
+ }
+diff --git a/bindings/python/src/convert.rs b/bindings/python/src/convert.rs
+index 2619198..d3bf62a 100644
+--- a/bindings/python/src/convert.rs
++++ b/bindings/python/src/convert.rs
+@@ -3,7 +3,7 @@
+ //! A [`Message`] crosses both ways as the JSON ailoy writes, `{"role": "assistant", ...}`,
+ //! except that bytes (an embedded image) are `bytes` rather than base64.
+ 
+-use ailoy::message::{Message, Part, Role};
++use ailoy::message::Message;
+ use pyo3::{exceptions::PyValueError, prelude::*};
+ use serde::{Serialize, de::DeserializeOwned};
+ 
+@@ -25,9 +25,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Query {
+ 
+     fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+         if let Ok(text) = obj.extract::<String>() {
+-            return Ok(Query(
+-                Message::new(Role::User).with_contents([Part::text(text)]),
+-            ));
++            return Ok(Query(Message::from(text)));
+         }
+         Ok(Query(from_py(&obj, "a message")?))
+     }
+diff --git a/examples/hello/rust/main.rs b/examples/hello/rust/main.rs
+index 3dbacaa..f5f2577 100644
+--- a/examples/hello/rust/main.rs
++++ b/examples/hello/rust/main.rs
+@@ -12,7 +12,7 @@ use std::io::Write as _;
+ 
+ use ailoy::{
+     agent::{Agent, AgentSpec},
+-    message::{Message, Part, Role},
++    message::{Part, Role},
+ };
+ use futures::StreamExt as _;
+ 
+@@ -29,8 +29,7 @@ async fn main() -> anyhow::Result<()> {
+     let mut agent = Agent::try_new(AgentSpec::new(&model)).await?;
+     println!("model  {model}\n");
+ 
+-    let query = Message::new(Role::User).with_contents([Part::text(QUERY)]);
+-    let mut stream = agent.run(query);
++    let mut stream = agent.run(QUERY);
+     while let Some(output) = stream.next().await {
+         let output = output?;
+         let message = &output.message;
+diff --git a/src/agent/rt.rs b/src/agent/rt.rs
+index 93dcc3f..0973fc1 100644
+--- a/src/agent/rt.rs
++++ b/src/agent/rt.rs
+@@ -174,7 +174,11 @@ impl Agent {
+     /// of the history, so the agent can be run again. What the model's API refuses in a tool
+     /// result goes back to the model as an error saying so, once per batch. A reply the
+     /// model's output limit cut short is yielded and then ends the turn with an error.
+-    pub fn run(&mut self, query: Message) -> BoxStream<'_, anyhow::Result<MessageOutput>> {
++    pub fn run(
++        &mut self,
++        query: impl Into<Message>,
++    ) -> BoxStream<'_, anyhow::Result<MessageOutput>> {
++        let query = query.into();
+         Box::pin(async_stream::try_stream! {
+             self.begin_turn(query).await;
+             let mut committed = false;
+@@ -230,8 +234,9 @@ impl Agent {
+     /// end of a message.
+     pub fn run_stream(
+         &mut self,
+-        query: Message,
++        query: impl Into<Message>,
+     ) -> BoxStream<'_, anyhow::Result<MessageDeltaOutput>> {
++        let query = query.into();
+         Box::pin(async_stream::try_stream! {
+             self.begin_turn(query).await;
+             let mut committed = false;
+@@ -765,7 +770,7 @@ mod tests {
+         let (model, spec) = scripted(name, [calls(&[("c1", "echo")]), answer("done")]);
+         let mut agent = Agent::try_new(spec).await.unwrap();
+ 
+-        let outputs: Vec<_> = agent.run(user("hi")).map(Result::unwrap).collect().await;
++        let outputs: Vec<_> = agent.run("hi").map(Result::unwrap).collect().await;
+         assert_eq!(
+             roles(
+                 &outputs
+@@ -787,6 +792,7 @@ mod tests {
+             ]
+         );
+         assert_eq!(text_of(&agent.history()[0]), "Be brief.");
++        assert_eq!(text_of(&agent.history()[1]), "hi");
+         // The second call sees the tool result.
+         assert_eq!(model.seen.lock().unwrap()[1].len(), 4);
+     }
+@@ -798,11 +804,12 @@ mod tests {
+         let mut agent = Agent::try_new(spec).await.unwrap();
+ 
+         let deltas: Vec<_> = agent
+-            .run_stream(user("hi"))
++            .run_stream(String::from("hi"))
+             .map(Result::unwrap)
+             .collect()
+             .await;
+         assert_eq!(deltas.len(), 3);
++        assert_eq!(text_of(&agent.history()[1]), "hi");
+         assert_eq!(
+             roles(agent.history()),
+             [
+diff --git a/src/message/message.rs b/src/message/message.rs
+index 3bfdb4b..bbe6143 100644
+--- a/src/message/message.rs
++++ b/src/message/message.rs
+@@ -68,6 +68,18 @@ pub struct Message {
+     pub signature: Option<String>,
+ }
+ 
++impl From<String> for Message {
++    fn from(text: String) -> Self {
++        Self::new(Role::User).with_contents([Part::text(text)])
++    }
++}
++
++impl From<&str> for Message {
++    fn from(text: &str) -> Self {
++        Self::from(text.to_owned())
++    }
++}
++
+ impl Message {
+     pub fn new(role: Role) -> Self {
+         Self {

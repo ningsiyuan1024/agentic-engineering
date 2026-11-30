@@ -1,0 +1,200 @@
+diff --git a/bindings/node/src/model.rs b/bindings/node/src/model.rs
+index 8fccbce..2e5ae62 100644
+--- a/bindings/node/src/model.rs
++++ b/bindings/node/src/model.rs
+@@ -30,11 +30,7 @@ use ailoy::{
+     },
+     tool::ToolDesc,
+ };
+-use futures::{
+-    StreamExt as _,
+-    future::BoxFuture,
+-    stream::{self, BoxStream},
+-};
++use futures::{StreamExt as _, future::BoxFuture, stream::BoxStream};
+ use napi::{
+     Env, JsValue, Status, ValueType,
+     bindgen_prelude::{
+@@ -219,8 +215,7 @@ impl InferLangModel for JsModel {
+         options: &LangModelOptions,
+     ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+         let Some(infer_stream) = self.infer_stream.clone() else {
+-            let output = self.infer(messages, tools, options);
+-            return stream::once(async move { output.await.map(MessageDeltaOutput::from) }).boxed();
++            return ailoy::model::stream_infer_output(self.infer(messages, tools, options));
+         };
+         let args = infer_args_of(messages, tools, options);
+         async_stream::try_stream! {
+diff --git a/bindings/python/src/model.rs b/bindings/python/src/model.rs
+index 9f6c18f..d53bfcb 100644
+--- a/bindings/python/src/model.rs
++++ b/bindings/python/src/model.rs
+@@ -30,11 +30,7 @@ use ailoy::{
+     },
+     tool::ToolDesc,
+ };
+-use futures::{
+-    StreamExt as _,
+-    future::BoxFuture,
+-    stream::{self, BoxStream},
+-};
++use futures::{StreamExt as _, future::BoxFuture, stream::BoxStream};
+ use pyo3::{
+     exceptions::{PyStopAsyncIteration, PyValueError},
+     prelude::*,
+@@ -176,8 +172,7 @@ impl InferLangModel for PyModel {
+     ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+         let streams = Python::attach(|py| self.0.bind(py).hasattr("infer_stream"));
+         if !matches!(streams, Ok(true)) {
+-            let output = self.infer(messages, tools, options);
+-            return stream::once(async move { output.await.map(MessageDeltaOutput::from) }).boxed();
++            return ailoy::model::stream_infer_output(self.infer(messages, tools, options));
+         }
+ 
+         let model = self.0.clone();
+diff --git a/docs/content/guides/model-providers.mdx b/docs/content/guides/model-providers.mdx
+index 865d3ab..c130786 100644
+--- a/docs/content/guides/model-providers.mdx
++++ b/docs/content/guides/model-providers.mdx
+@@ -360,11 +360,11 @@ const agent = await new AgentBuilder('mine/echo').build()
+ use std::sync::Arc;
+ 
+ use ailoy::{
+-    message::{FinishReason, Message, MessageDeltaOutput, MessageOutput, Role},
++    message::{FinishReason, Message, MessageOutput, Role},
+     model::{InferLangModel, LangModelOptions, LangModelProvider, set_lang_model_provider},
+     tool::ToolDesc,
+ };
+-use futures::{future::BoxFuture, stream::{self, BoxStream}, StreamExt as _};
++use futures::future::BoxFuture;
+ 
+ struct Echo;
+ 
+@@ -384,16 +384,6 @@ impl InferLangModel for Echo {
+             })
+         })
+     }
+-
+-    fn infer_stream(
+-        &self,
+-        messages: &[Message],
+-        tools: &[ToolDesc],
+-        options: &LangModelOptions,
+-    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
+-        let output = self.infer(messages, tools, options);
+-        stream::once(async move { output.await.map(MessageDeltaOutput::from) }).boxed()
+-    }
+ }
+ 
+ set_lang_model_provider("mine", LangModelProvider::custom(|_org, _name| Ok(Arc::new(Echo))));
+diff --git a/docs/content/sdk/models.mdx b/docs/content/sdk/models.mdx
+index 5999874..10f3803 100644
+--- a/docs/content/sdk/models.mdx
++++ b/docs/content/sdk/models.mdx
+@@ -478,7 +478,9 @@ pub trait InferLangModel: Send + Sync {
+         messages: &[Message],
+         tools: &[ToolDesc],
+         options: &LangModelOptions,
+-    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>>;
++    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
++        stream_infer_output(self.infer(messages, tools, options))
++    }
+ }
+ 
+ // Register it:
+@@ -491,7 +493,7 @@ LangModelProvider::custom(|org: &str, name: Option<&str>| -> anyhow::Result<Arc<
+ | Method | Required | Description |
+ | --- | --- | --- |
+ | `infer(messages, tools, options)` | Yes | Returns the model's whole reply as a [`MessageOutput`](/docs/sdk/types/#messageoutput). In Python and Node.js it may return an awaitable or a promise of one. |
+-| `infer_stream(messages, tools, options)` (`inferStream`) | Python and Node.js: no. Rust: yes | Yields the reply in pieces as [`MessageDeltaOutput`](/docs/sdk/types/#messagedeltaoutput)s. Without it, streaming returns `infer`'s reply as one piece. A Python model that has it matches `StreamingCustomLangModel`. |
++| `infer_stream(messages, tools, options)` (`inferStream`) | No | Yields the reply in pieces as [`MessageDeltaOutput`](/docs/sdk/types/#messagedeltaoutput)s. Without it, streaming returns `infer`'s reply as one piece. A Python model that has it matches `StreamingCustomLangModel`. |
+ 
+ | Argument | Type | Description |
+ | --- | --- | --- |
+diff --git a/src/model/infer_lang_model.rs b/src/model/infer_lang_model.rs
+index 655d6a6..abaca01 100644
+--- a/src/model/infer_lang_model.rs
++++ b/src/model/infer_lang_model.rs
+@@ -1,4 +1,8 @@
+-use futures::{future::BoxFuture, stream::BoxStream};
++use futures::{
++    StreamExt as _, TryFutureExt as _,
++    future::BoxFuture,
++    stream::{self, BoxStream},
++};
+ use schemars::JsonSchema;
+ use serde::{Deserialize, Serialize};
+ 
+@@ -66,11 +70,70 @@ pub trait InferLangModel: Send + Sync {
+         options: &LangModelOptions,
+     ) -> BoxFuture<'static, anyhow::Result<MessageOutput>>;
+ 
+-    /// Run the model and yield its output as deltas while it is generated.
++    /// Yield deltas as the model generates them, or one complete delta from [`Self::infer`] by default.
+     fn infer_stream(
+         &self,
+         messages: &[Message],
+         tools: &[ToolDesc],
+         options: &LangModelOptions,
+-    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>>;
++    ) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
++        stream_infer_output(self.infer(messages, tools, options))
++    }
++}
++
++/// Yield one complete delta or the inference error when a backend does not stream.
++pub fn stream_infer_output(
++    output: BoxFuture<'static, anyhow::Result<MessageOutput>>,
++) -> BoxStream<'static, anyhow::Result<MessageDeltaOutput>> {
++    stream::once(output.map_ok(MessageDeltaOutput::from)).boxed()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::message::{Delta as _, FinishReason, Part, Role, TokenUsage};
++
++    struct InferOnly;
++
++    impl InferLangModel for InferOnly {
++        fn infer(
++            &self,
++            messages: &[Message],
++            _: &[ToolDesc],
++            _: &LangModelOptions,
++        ) -> BoxFuture<'static, anyhow::Result<MessageOutput>> {
++            let message = messages.first().cloned();
++            Box::pin(async move {
++                Ok(MessageOutput {
++                    message: message.ok_or_else(|| anyhow::anyhow!("empty input"))?,
++                    finish_reason: FinishReason::Stop {},
++                    usage: Some(TokenUsage {
++                        output_tokens: 3,
++                        ..Default::default()
++                    }),
++                })
++            })
++        }
++    }
++
++    #[tokio::test]
++    async fn infer_only_model_streams_one_result() {
++        let options = LangModelOptions::default();
++        let answer = Message::new(Role::Assistant).with_contents([Part::text("hello")]);
++        let mut stream = InferOnly.infer_stream(&[answer], &[], &options);
++        let delta = stream.next().await.unwrap().unwrap();
++        assert_eq!(delta.finish_reason, Some(FinishReason::Stop {}));
++        assert_eq!(delta.usage.unwrap().output_tokens, 3);
++        let message = delta.delta.finish().unwrap();
++        assert_eq!(message.role, Role::Assistant);
++        assert_eq!(message.contents[0].as_text(), Some("hello"));
++        assert!(stream.next().await.is_none());
++
++        let mut stream = InferOnly.infer_stream(&[], &[], &options);
++        assert_eq!(
++            stream.next().await.unwrap().unwrap_err().to_string(),
++            "empty input"
++        );
++        assert!(stream.next().await.is_none());
++    }
+ }
