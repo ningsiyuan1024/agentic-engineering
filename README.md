@@ -85,5 +85,8 @@ flowchart TD
 | 研发流程改造与效能度量 | [阿里 Qoder · 企业 AI Native 研发流程升级与重塑](https://www.infoq.cn/article/4z7Bbxy92tjAI7MB5evM) |
 | 研发流程改造与效能度量 | [去哪儿 · AI 在研发组织落地的三段式路径](https://qcon.infoq.cn/2026/shanghai/presentation/7410) |
 | 研发流程改造与效能度量 | [中电金信 · 从个人提效到组织提效](https://www.cnblogs.com/zhongdianjinxin/p/23451672) |
+### 待核对的资料
+
+- [微信公众号原文](https://mp.weixin.qq.com/s/sHfW4LA9-z-oCV92-it2yg)：标题和主题待核对。
 
 </details>
