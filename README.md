@@ -2,20 +2,18 @@
 
 AI coding 像一座丰饶担又无序生长的花园，工程师的职责变成了在疯长的藤蔓里修剪、除草，并把最健康的枝条引向正确的方向。
 
-## 四位coding园艺师傅
+## 四位coding园艺师
 
 我希望通过真实开源贡献，研究不同 AI Coding 工程体系如何影响交付质量、效率与成本，并逐步演进自己的软件工厂。
 
 | 生产线 | 工程体系 | 实践案例 |
 | --- | --- | --- |
-| [Sylan](workflows/sylan.md) | 自有 Engineering Workflow · Symphony | — |
+| [Sylan](workflows/sylan.md) | 基于symphony搭建的自有 Engineering Workflow| — |
 | [Matt Pocock](workflows/matt.md) | 原生 skills | [Harbor #4219 · Claude Code 用量统计](cases/harbor-4219.md) |
 | [Lauren Tan](workflows/pstack.md) | 原生 pstack · Skills / Playbooks / Principles | — |
 | [Addy Osmani](workflows/addy.md) | 原生 Agent Skills | — |
 
-[三条线处理同一组 Ailoy 工单：九份实现、共同验收与匿名评审](cases/ailoy-575-577/README.md)
-
-四条生产线独立运行，共享任务池、基础设施及观测评测标准。每条生产线的主 Agent 自主选择本体系的 Skills，不预设固定 Skill Chain，也不默认混用其他体系。记录实际 Skill 调用、工程产物、验证结果、人工介入、成本与 PR 结果，事后评估路由和交付质量。
+[不同园艺师处理同一组 Ailoy 工单的效果对比](cases/ailoy-575-577/README.md)
 
 
 ## 尝试让每位COding园艺师自主选择策略和工具
