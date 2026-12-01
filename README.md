@@ -16,7 +16,7 @@ AI coding 像一座丰饶担又无序生长的花园，工程师的职责变成�
 [不同园艺师处理同一组 Ailoy 工单的效果对比](cases/ailoy-575-577/README.md)
 
 
-## 尝试让每位COding园艺师自主选择策略和工具
+## 尝试让每位Coding园艺师自主选择策略和工具
 
 ```mermaid
 flowchart TD
