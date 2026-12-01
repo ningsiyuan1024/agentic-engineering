@@ -1,20 +1,19 @@
 
 
-AI coding 像一座丰饶担又无序生长的花园，工程师的职责变成了在疯长的藤蔓里修剪、除草，并把最健康的枝条引向正确的方向。
+**AI coding 像一座丰饶担又无序生长的花园，工程师的职责变成了在疯长的藤蔓里修剪、除草，并把最健康的枝条引向正确的方向。**
 
-<img width="1920" height="1920" alt="image" src="https://github.com/user-attachments/assets/3af0f751-f732-4dc9-b6a7-1c2587b732ee" />
+<img src="https://github.com/user-attachments/assets/3af0f751-f732-4dc9-b6a7-1c2587b732ee" width="400">
 
 
 ## 四位coding园艺师
-
-我希望通过真实开源贡献，研究不同 AI Coding 工程体系如何影响交付质量、效率与成本，并逐步演进自己的软件工厂。
+。
 
 | 生产线 | 工程体系 | 实践案例 |
 | --- | --- | --- |
-| [Sylan](workflows/sylan.md) | 基于symphony搭建的自有 Engineering Workflow| — |
-| [Matt Pocock](workflows/matt.md) | 原生 skills | [Harbor #4219 · Claude Code 用量统计](cases/harbor-4219.md) |
-| [Lauren Tan](workflows/pstack.md) | 原生 pstack · Skills / Playbooks / Principles | — |
-| [Addy Osmani](workflows/addy.md) | 原生 Agent Skills | — |
+| [Sylan](workflows/sylan.md) | 基于symphony搭建的自有 Engineering Workflow|
+| [Matt Pocock](workflows/matt.md) | 原生 skills | 
+| [Lauren Tan](workflows/pstack.md) | 原生 pstack · Skills / Playbooks / Principles |
+| [Addy Osmani](workflows/addy.md) | 原生 Agent Skills |
 
 [不同园艺师处理同一组 Ailoy 工单的效果对比](cases/ailoy-575-577/README.md)
 
