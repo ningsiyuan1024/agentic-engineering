@@ -36,5 +36,6 @@
 | 开源维护实践 | [Armin Ronacher · Building Pi With Pi](https://lucumr.pocoo.org/2026/5/24/pi-oss/)：用 Pi 维护 Pi，独立核查 Issue，再由维护者逐个审阅并行调查的结果。 |
 | 软件工厂 | [LobeHub 一线复盘：实践 Super-Agent 半年后，我们对于 Agent 工程的思考](https://hub.baai.ac.cn/view/59827) |
 | 全栈开发实践 | [CodeBuddy 三位一体 AI 全栈开发落地实践](https://mp.weixin.qq.com/s/v92Bl-W9hp65eb5TBfNlrA) |
+| 团队研发工程化 | [AI Coding之后：搜广推团队的研发工程化探索](https://mp.weixin.qq.com/s/JlutOxhygXwdktGBVvaT9w) |
 | 成本与效能 | [Uber · Running a Software Factory Efficiently at Uber Scale](https://www.uber.com/us/en/blog/efficient-software-factory/) |
 | 验证、审查与上线 | [美团 · 31 万行代码 AI 重构](https://tech.meituan.com/2026/05/07/Agent-AI-Coding.html) |
