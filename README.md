@@ -4,7 +4,7 @@
 
 一张 PR 合并时，GitHub 记录了谁按下合并按钮。它没有记录谁重新读了代码、哪条断言拦下了回归，也没有告诉我们两周后要不要再修一次。这个项目把这些问题拆成可以分别检验的研究。
 
-[01 · 评审轨迹](studies/01-review/)　[02 · 行为实验](studies/02-behavior/)　[研究计划](RESEARCH.md)　[下载交互版](https://github.com/ningsiyuan1024/agentic-engineering/raw/main/index.html)
+[01 · 评审轨迹](studies/01-review/)　[02 · 行为实验](studies/02-behavior/)　[03 · 复核分配](studies/03-triage/)　[研究计划](RESEARCH.md)　[下载交互版](https://github.com/ningsiyuan1024/agentic-engineering/raw/main/index.html)
 
 ## 01　没有后续批准的 PR，最终由谁合并
 
@@ -32,6 +32,16 @@
 
 [上游评审](https://github.com/staticjinja/staticjinja/pull/202#pullrequestreview-3133631540) · [实验边界](studies/02-behavior/) · [行为探针](studies/02-behavior/probe.py)
 
+## 03　每十次运行只加审两次，优先检查哪两次
+
+为多模型团队实现一个[额外复核调度器](studies/03-triage/triage.py)。各模型分别建立成本分布，再把本次成本换成模型内分位数。这样，低单价模型的一次异常长运行也有机会进入队列。
+
+在 SWE-bench Verified 的 500 道题、11 种模型配置上回放 5,500 条运行记录。固定 1,100 个名额，按绝对成本排序覆盖 458 次未解决运行，按模型内成本分位数覆盖 **531 次**。使用历史判题标签的监督分桶覆盖 532 次。30 轮重排后，后两者平均命中 528.13 和 528.73 次。
+
+分位数方案仍漏掉 1,046 次未解决运行。它只调度额外复核，保留所有基础检查。回放没有测量修复成功率、人工时间或线上质量。
+
+[复现与数据](studies/03-triage/) · [Symphony 接入设计](studies/03-triage/integration.md) · [SWE-bench 原始提交](https://github.com/SWE-bench/experiments/tree/40f164d5b8f1d249bf95a6df8b74b577fd8e519d/evaluation/verified)
+
 ## 复现
 
 交互版是单文件 HTML。下载后用浏览器打开，可切换 Agent 标签、统计口径和模板顺序。也可以下载[完整仓库](https://github.com/ningsiyuan1024/agentic-engineering/archive/refs/heads/main.zip)后打开根目录的 `index.html`。
@@ -51,4 +61,4 @@ python studies/02-behavior/probe.py .data/staticjinja
 python studies/01-review/study.py .data/aidev --download
 ```
 
-数据来自 Hao Li、Haoxiang Zhang、Ahmed E. Hassan 的 [AIDev](https://huggingface.co/datasets/hao-li/AIDev)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。本仓库按事件时间筛选、关联并聚合，未分发原始评论。研究结果截至 2026-03-31。
+研究 01 的数据来自 Hao Li、Haoxiang Zhang、Ahmed E. Hassan 的 [AIDev](https://huggingface.co/datasets/hao-li/AIDev)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。本仓库按事件时间筛选、关联并聚合，未分发原始评论。研究结果截至 2026-03-31。

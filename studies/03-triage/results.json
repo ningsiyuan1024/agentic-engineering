@@ -1,0 +1,138 @@
+{
+  "allocation": {
+    "claude-4-5-haiku-high": {
+      "hits": 61,
+      "selected": 106
+    },
+    "claude-4-5-opus-high": {
+      "hits": 49,
+      "selected": 103
+    },
+    "claude-4-5-sonnet-high": {
+      "hits": 47,
+      "selected": 96
+    },
+    "claude-4-6-opus": {
+      "hits": 36,
+      "selected": 99
+    },
+    "deepseek-3-2-high": {
+      "hits": 49,
+      "selected": 98
+    },
+    "gemini-3-flash-high": {
+      "hits": 39,
+      "selected": 97
+    },
+    "glm-5-high": {
+      "hits": 47,
+      "selected": 94
+    },
+    "gpt-5-2-high": {
+      "hits": 47,
+      "selected": 105
+    },
+    "gpt-5-mini": {
+      "hits": 66,
+      "selected": 98
+    },
+    "kimi-k2-5-high": {
+      "hits": 51,
+      "selected": 106
+    },
+    "minimax-2-5-high": {
+      "hits": 39,
+      "selected": 98
+    }
+  },
+  "budgets": {
+    "1": {
+      "call_pct": 288,
+      "calls": 255,
+      "cost": 257,
+      "failed": 1577,
+      "model_rate": 242,
+      "percentile": 293,
+      "percentile_audit": 268,
+      "risk": 300,
+      "runs": 5500,
+      "slots": 550
+    },
+    "3": {
+      "call_pct": 693,
+      "calls": 630,
+      "cost": 619,
+      "failed": 1577,
+      "model_rate": 576,
+      "percentile": 737,
+      "percentile_audit": 728,
+      "risk": 733,
+      "runs": 5500,
+      "slots": 1650
+    },
+    "5": {
+      "call_pct": 1055,
+      "calls": 953,
+      "cost": 907,
+      "failed": 1577,
+      "model_rate": 888,
+      "percentile": 1083,
+      "percentile_audit": 1064,
+      "risk": 1065,
+      "runs": 5500,
+      "slots": 2750
+    }
+  },
+  "primary": {
+    "call_pct": 499,
+    "calls": 438,
+    "cost": 458,
+    "failed": 1577,
+    "model_rate": 415,
+    "percentile": 531,
+    "percentile_audit": 511,
+    "risk": 532,
+    "runs": 5500,
+    "slots": 1100
+  },
+  "revision": "40f164d5b8f1d249bf95a6df8b74b577fd8e519d",
+  "shuffled_means": {
+    "call_pct": 495.17,
+    "calls": 442.83,
+    "cost": 453.2,
+    "model_rate": 415.2,
+    "percentile": 528.13,
+    "percentile_audit": 509.77,
+    "risk": 528.73
+  },
+  "shuffled_ranges": {
+    "call_pct": [
+      472,
+      518
+    ],
+    "calls": [
+      430,
+      456
+    ],
+    "cost": [
+      432,
+      478
+    ],
+    "model_rate": [
+      410,
+      424
+    ],
+    "percentile": [
+      497,
+      565
+    ],
+    "percentile_audit": [
+      480,
+      551
+    ],
+    "risk": [
+      501,
+      554
+    ]
+  }
+}

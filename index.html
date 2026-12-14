@@ -18,10 +18,10 @@ td.good{color:#166044;background:#dcf1d9}td.bad{background:#ffe2c6;color:#75340d
 h2{margin:6px 0;font-size:25px}footer{font-size:14px}
 @media(max-width:560px){body{padding:15px}table{font-size:13px}article{padding:15px}section{margin:24px 0}header{margin-bottom:25px}td,th{padding:9px 3px}}
 </style>
-<header>AGENTIC ENGINEERING　/　01–02<nav><a href="#review">评审</a><a href="#probe">行为</a><a href="https://github.com/ningsiyuan1024/agentic-engineering">GitHub ↗</a></nav></header>
-<main><small>FIELD NOTES　/　AIDEV-POP V5</small>
+<header>AGENTIC ENGINEERING　/　01–03<nav><a href="#triage">复核分配</a><a href="#review">评审</a><a href="#probe">行为</a><a href="https://github.com/ningsiyuan1024/agentic-engineering">GitHub ↗</a></nav></header>
+<main><small>FIELD NOTES　/　AIDEV-POP + SWE-BENCH VERIFIED</small>
 <h1>合并之前</h1>
-<p>从修改请求追到合并账号，再回到代码，检查一次异常怎样改变其他页面的输出。两项实验共享同一张真实 PR。</p>
+<p>从修改请求追到合并账号，再回到代码，检查一次异常怎样改变其他页面的输出。前两项研究共享一张真实 PR，第三项用独立的公开基准回放复核分配。</p>
 <section id="review">
 <small>01　/　REVIEW HISTORY</small>
 <h2>缺失的批准记录</h2>
@@ -46,6 +46,19 @@ h2{margin:6px 0;font-size:25px}footer{font-size:14px}
 <table><thead><tr><th>实现</th><th>单页返回</th><th>批量返回</th><th>正常页内容</th></tr></thead><tbody id="outputs"></tbody></table>
 <p id="explain"></p><p>外层捕获是实验构造的对照。结果来自固定提交的真实事件处理器，未启动文件监听线程。</p>
 <a href="https://github.com/staticjinja/staticjinja/pull/202">PR Discussion ↗</a>　<a href="https://github.com/ningsiyuan1024/agentic-engineering/tree/main/studies/02-behavior">运行探针 ↗</a>
+</section>
+<section id="triage">
+<small>03　/　REVIEW ALLOCATION</small>
+<h2>每 10 次运行，分配多少额外复核</h2>
+<p>500 道任务，11 种模型配置。选入复核队列的一次未解决运行计为一次命中。以下为历史回放，未执行实际人工复核。</p>
+<div class="row"><label for="slots">每批额外复核名额</label><select id="slots">
+<option value="1">1 / 10</option><option selected value="2">2 / 10</option><option value="3">3 / 10</option><option value="5">5 / 10</option></select></div>
+<article><div class="row"><span>模型内成本分位数 · 未解决运行覆盖率</span><strong id="recall"></strong></div>
+<div class="bar"><span id="coverage"></span></div><div id="unseen"></div></article>
+<table><thead><tr><th>排序依据</th><th>命中</th><th>队列命中率</th><th>覆盖率</th></tr></thead>
+<tbody id="rankings"></tbody></table>
+<p>每次运行保留基础检查。额外复核名额按同一模型的历史成本分位数降序分配。表中的抽查方案每五批用一个名额随机抽查。多个模型处理相同任务，结果彼此相关。</p>
+<a href="https://github.com/ningsiyuan1024/agentic-engineering/tree/main/studies/03-triage">分组、实现与复现 ↗</a>　<a href="https://github.com/SWE-bench/experiments/tree/40f164d5b8f1d249bf95a6df8b74b577fd8e519d/evaluation/verified">原始记录 ↗</a>
 </section></main>
 <footer>数据来源　Li, Zhang &amp; Hassan · <a href="https://huggingface.co/datasets/hao-li/AIDev">AIDev</a> · CC BY 4.0　/　截至 2026-03-31 · 本地聚合与重算</footer>
 <script>
@@ -77,5 +90,16 @@ function behavior(){
  el('explain').textContent=k==='broken_first'?'外层捕获让回调正常返回，但循环已提前退出，正常页面还在显示旧内容。':'正常页先完成更新，外层捕获的局限在这个顺序下被掩盖了。';
 }
 el('agent').onchange=matrix;el('check').onchange=check;el('order').onchange=behavior;
-matrix();check();behavior();
+const triage={"allocation": {"claude-4-5-haiku-high": {"hits": 61, "selected": 106}, "claude-4-5-opus-high": {"hits": 49, "selected": 103}, "claude-4-5-sonnet-high": {"hits": 47, "selected": 96}, "claude-4-6-opus": {"hits": 36, "selected": 99}, "deepseek-3-2-high": {"hits": 49, "selected": 98}, "gemini-3-flash-high": {"hits": 39, "selected": 97}, "glm-5-high": {"hits": 47, "selected": 94}, "gpt-5-2-high": {"hits": 47, "selected": 105}, "gpt-5-mini": {"hits": 66, "selected": 98}, "kimi-k2-5-high": {"hits": 51, "selected": 106}, "minimax-2-5-high": {"hits": 39, "selected": 98}}, "budgets": {"1": {"call_pct": 288, "calls": 255, "cost": 257, "failed": 1577, "model_rate": 242, "percentile": 293, "percentile_audit": 268, "risk": 300, "runs": 5500, "slots": 550}, "3": {"call_pct": 693, "calls": 630, "cost": 619, "failed": 1577, "model_rate": 576, "percentile": 737, "percentile_audit": 728, "risk": 733, "runs": 5500, "slots": 1650}, "5": {"call_pct": 1055, "calls": 953, "cost": 907, "failed": 1577, "model_rate": 888, "percentile": 1083, "percentile_audit": 1064, "risk": 1065, "runs": 5500, "slots": 2750}}, "primary": {"call_pct": 499, "calls": 438, "cost": 458, "failed": 1577, "model_rate": 415, "percentile": 531, "percentile_audit": 511, "risk": 532, "runs": 5500, "slots": 1100}, "revision": "40f164d5b8f1d249bf95a6df8b74b577fd8e519d", "shuffled_means": {"call_pct": 495.17, "calls": 442.83, "cost": 453.2, "model_rate": 415.2, "percentile": 528.13, "percentile_audit": 509.77, "risk": 528.73}, "shuffled_ranges": {"call_pct": [472, 518], "calls": [430, 456], "cost": [432, 478], "model_rate": [410, 424], "percentile": [497, 565], "percentile_audit": [480, 551], "risk": [501, 554]}};
+function rank(){
+ const k=el('slots').value, v=k==='2'?triage.primary:triage.budgets[k];
+ const pct=x=>(100*x).toFixed(1)+'%';
+ el('recall').textContent=pct(v.percentile/v.failed);
+ el('coverage').style.width=pct(v.percentile/v.failed);
+ el('unseen').textContent='共 '+fmt(v.slots)+' 个名额，覆盖 '+fmt(v.percentile)+' 次未解决运行，仍有 '+fmt(v.failed-v.percentile)+' 次未入选。';
+ const labels={calls:'调用次数',cost:'绝对成本',call_pct:'模型内调用分位数',percentile:'模型内成本分位数',risk:'监督分桶',percentile_audit:'分位数 + 抽查'};
+ el('rankings').innerHTML=Object.entries(labels).map(([id,label])=>'<tr><td>'+label+'</td><td>'+v[id]+'</td><td>'+pct(v[id]/v.slots)+'</td><td>'+pct(v[id]/v.failed)+'</td></tr>').join('');
+}
+el('slots').onchange=rank;
+matrix();check();behavior();rank();
 </script></html>

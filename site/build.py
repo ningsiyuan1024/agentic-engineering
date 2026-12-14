@@ -7,6 +7,8 @@ study = root / 'studies'
 report = json.loads((study/'01-review/results.json').read_text())
 probe = json.loads((study/'02-behavior/expected.json').read_text())
 page = (root/'site/reader.html').read_text().replace('/*DATA*/null', json.dumps(report)).replace('/*PROBE*/null', json.dumps(probe))
+triage = json.loads((study/'03-triage/results.json').read_text())
+page = page.replace('/*TRIAGE*/null', json.dumps(triage))
 (root/'index.html').write_text(page)
 svg = ['''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 335" width="960" height="335">
 <rect width="960" height="335" fill="#122c32"/>
