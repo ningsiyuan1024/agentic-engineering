@@ -1,42 +1,54 @@
 # Agentic Engineering
 
-面向 3–30 人研发团队的 Coding Agent 工程研究。沿着 Issue 到合并提交，追踪自动评审漏掉的行为变化，以及多轮返工中的重复执行。
+**研究 Coding Agent 进入团队后，一项需求从提出到稳定交付，要付出多少验证、返工和维护成本。**
 
-[质量研究](research/quality.md) · [返工回放](atlas/README.md) · [国内团队实践](reading/team-practices.md) · [工作台设计与原阅读清单](research/workbench.md)
+一张 PR 合并时，GitHub 记录了谁按下合并按钮。它没有记录谁重新读了代码、哪条断言拦下了回归，也没有告诉我们两周后要不要再修一次。这个项目把这些问题拆成可以分别检验的研究。
 
-## 01　95 分的补丁仍然丢失了异常类型
+[01 · 评审轨迹](studies/01-review/)　[02 · 行为实验](studies/02-behavior/)　[研究计划](RESEARCH.md)　[下载交互版](https://github.com/ningsiyuan1024/agentic-engineering/raw/main/index.html)
 
-Ailoy [#576](https://github.com/brekkylab/ailoy/issues/576) 要求工具执行失败后，模型仍能收到结果。三份实现都通过共同 Rust 用例，两位匿名评审选中了同一份补丁。它得到 95 分。
+## 01　没有后续批准的 PR，最终由谁合并
 
-上游维护者用没有消息正文的 `ValueError()` 试了一次。模型只收到一个空的错误前缀。另一项实验把异步错误替换成空值，原 Rust 模块测试仍然通过。
+在 AIDev-pop 的 361,296 张 Agent PR 中，筛出 2,367 个仓库里 **7,175 张**合并前收到过正式修改要求的 PR。以最后一次要求为起点，重新计算批准和合并账号之间的关系。
 
-| 证据 | 暴露的问题 | 合并时的处理 |
-|---|---|---|
-| [Python 绑定对照](https://github.com/brekkylab/ailoy/pull/643#discussion_r4736206806) | 转字符串时丢失异常类 | 保留异常类，同步修改绑定断言与示例 |
-| [异步路径变异测试](https://github.com/brekkylab/ailoy/pull/643#discussion_r4736206852) | 同步路径的测试无法约束异步错误 | 同一组断言覆盖同步和异步两条路径 |
+![无后续 User 批准时，原评审账号合并占比为 85.01%，排除 Copilot 样本后为 62.34%](site/figure.svg)
 
-[三张工单的九份补丁](cases/ailoy-575-577/) · [原始评分](cases/ailoy-575-577/scores.csv) · [合并提交](https://github.com/brekkylab/ailoy/commit/aa0f0be713107888d6622ad70144b24864a6db42)
+1,594 张没有后续 User 批准记录，其中 1,355 张由最后要求修改的账号合并。把缺失批准直接计为无人把关，会忽略这条交付路径。同一账号的合并动作也无法证明它验证了修复。
 
-## 02　五组回放全部通过，仍有四种错误逃过检查
+最影响解读的是仓库分布。无后续批准组中，722 个仓库只有 9 个同时贡献了 Copilot 与其他标签的样本。**不能把比例差解释为 Agent 能力差。**
 
-针对重复评审、反馈冲突、自触发、发布回执和跨仓联调，构造了 5 组事件序列。按操作和 SHA 去重会漏掉 4 次必要执行。加入上下文后，策略满足了 18 个预设决策，但会在维护者推翻旧意见时继续暂挂，也会让迟到的超时覆盖已确认的回执。
+[查询逻辑](studies/01-review/cohort.sql) · [完整交叉表与敏感性分析](studies/01-review/results.json) · [数据来源](https://huggingface.co/datasets/hao-li/AIDev/tree/b8dc67df93e7c11f6f20c84129db7232eb1ec253)
 
-修复后对同一个控制器注入 10 种单点错误。原五组回放检出 **6/10**，再加入四组边界序列后检出 **10/10**。这是定向回归实验，不能估算线上缺陷率。
+## 02　同样捕获异常，网页却没有更新
 
-[逐事件对照](atlas/) · [变异测试源码](atlas/quality.js) · [另一组证据 · Harbor 2/8 → 5/8 → 8/8](cases/harbor-4219.md)
+从上面的 1,355 张 PR 里取出 [staticjinja #202](https://github.com/staticjinja/staticjinja/pull/202)。评审讨论涉及异常处理应该放在哪一层。我们用真实父提交、合并提交和一个外层捕获对照，检查共享模板变化后两个依赖页面的渲染结果。
+
+| 实现 | 单个错误页面 | 错误页面在前，正常页的内容 | 错误页面在后，正常页的内容 |
+|---|---|---|---|
+| 父提交 | 抛出异常 | 旧 | 新 |
+| 外层捕获对照 | 正常返回 | **旧** | 新 |
+| 合并版本 | 正常返回 | 新 | 新 |
+
+只检查回调是否抛错，两个修复方案都过关。把错误模板放在前面，再检查另一个页面的输出，差异才出现。后续验证规则应覆盖同一次事件影响的其他对象。
+
+[上游评审](https://github.com/staticjinja/staticjinja/pull/202#pullrequestreview-3133631540) · [实验边界](studies/02-behavior/) · [行为探针](studies/02-behavior/probe.py)
 
 ## 复现
 
-下载[仓库压缩包](https://github.com/ningsiyuan1024/agentic-engineering/archive/refs/heads/main.zip)，解压后打开 `atlas/index.html`。可调整五项评审权重、揭晓匿名作者，或逐步回放五个场景。无需 API Key。
+交互版是单文件 HTML。下载后用浏览器打开，可切换 Agent 标签、统计口径和模板顺序。也可以下载[完整仓库](https://github.com/ningsiyuan1024/agentic-engineering/archive/refs/heads/main.zip)后打开根目录的 `index.html`。
+
+使用 Python 3.12 和 Git。以下命令在仓库根目录执行。
 
 ```sh
-python3 atlas/measure.py --check
-node atlas/test.js
-node atlas/quality.js
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+python site/build.py
+
+# 行为实验，仅需上游 Git 仓库
+git clone https://github.com/staticjinja/staticjinja.git .data/staticjinja
+python studies/02-behavior/probe.py .data/staticjinja
+
+# 全量重算约下载 1.68 GB，默认对照已提交的聚合结果
+python studies/01-review/study.py .data/aidev --download
 ```
 
-## 工程背景
-
-[自用 Symphony 工作流](workflows/sylan.md) · [Matt Pocock](workflows/matt.md) · [Lauren Tan](workflows/pstack.md) · [Addy Osmani](workflows/addy.md)
-
-[架构](ARCHITECTURE.md) · [技术决策](DECISIONS.md) · [工作台路线图](ROADMAP.md)。云端常驻、跨仓调度与遥测属于工作台设计。当前可运行范围为本地分析与事件回放。
+数据来自 Hao Li、Haoxiang Zhang、Ahmed E. Hassan 的 [AIDev](https://huggingface.co/datasets/hao-li/AIDev)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。本仓库按事件时间筛选、关联并聚合，未分发原始评论。研究结果截至 2026-03-31。

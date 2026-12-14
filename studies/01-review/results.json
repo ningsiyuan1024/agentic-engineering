@@ -1,0 +1,296 @@
+{
+  "revision": "b8dc67df93e7c11f6f20c84129db7232eb1ec253",
+  "counts": {
+    "prs": 361296,
+    "reviews": 541831,
+    "merged": 244983,
+    "n": 7175,
+    "ids": 7175,
+    "repos": 2367,
+    "tied": 0,
+    "dismissed": 350
+  },
+  "matrix": [
+    {
+      "agent": "Claude_Code",
+      "outcome": "none",
+      "merger": "different",
+      "n": 145
+    },
+    {
+      "agent": "Claude_Code",
+      "outcome": "none",
+      "merger": "requester",
+      "n": 234
+    },
+    {
+      "agent": "Claude_Code",
+      "outcome": "none",
+      "merger": "unknown",
+      "n": 2
+    },
+    {
+      "agent": "Claude_Code",
+      "outcome": "other",
+      "merger": "different",
+      "n": 74
+    },
+    {
+      "agent": "Claude_Code",
+      "outcome": "other",
+      "merger": "requester",
+      "n": 4
+    },
+    {
+      "agent": "Claude_Code",
+      "outcome": "other",
+      "merger": "unknown",
+      "n": 1
+    },
+    {
+      "agent": "Claude_Code",
+      "outcome": "same",
+      "merger": "different",
+      "n": 943
+    },
+    {
+      "agent": "Claude_Code",
+      "outcome": "same",
+      "merger": "requester",
+      "n": 651
+    },
+    {
+      "agent": "Claude_Code",
+      "outcome": "same",
+      "merger": "unknown",
+      "n": 13
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "none",
+      "merger": "different",
+      "n": 52
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "none",
+      "merger": "requester",
+      "n": 1057
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "none",
+      "merger": "unknown",
+      "n": 7
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "other",
+      "merger": "different",
+      "n": 82
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "other",
+      "merger": "requester",
+      "n": 47
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "other",
+      "merger": "unknown",
+      "n": 2
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "same",
+      "merger": "different",
+      "n": 550
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "same",
+      "merger": "requester",
+      "n": 2559
+    },
+    {
+      "agent": "Copilot",
+      "outcome": "same",
+      "merger": "unknown",
+      "n": 15
+    },
+    {
+      "agent": "Cursor",
+      "outcome": "none",
+      "merger": "different",
+      "n": 5
+    },
+    {
+      "agent": "Cursor",
+      "outcome": "none",
+      "merger": "requester",
+      "n": 3
+    },
+    {
+      "agent": "Cursor",
+      "outcome": "same",
+      "merger": "different",
+      "n": 35
+    },
+    {
+      "agent": "Cursor",
+      "outcome": "same",
+      "merger": "requester",
+      "n": 14
+    },
+    {
+      "agent": "Devin",
+      "outcome": "none",
+      "merger": "different",
+      "n": 7
+    },
+    {
+      "agent": "Devin",
+      "outcome": "none",
+      "merger": "requester",
+      "n": 24
+    },
+    {
+      "agent": "Devin",
+      "outcome": "other",
+      "merger": "different",
+      "n": 4
+    },
+    {
+      "agent": "Devin",
+      "outcome": "other",
+      "merger": "requester",
+      "n": 2
+    },
+    {
+      "agent": "Devin",
+      "outcome": "same",
+      "merger": "different",
+      "n": 57
+    },
+    {
+      "agent": "Devin",
+      "outcome": "same",
+      "merger": "requester",
+      "n": 321
+    },
+    {
+      "agent": "Google_Jules",
+      "outcome": "none",
+      "merger": "requester",
+      "n": 18
+    },
+    {
+      "agent": "Google_Jules",
+      "outcome": "other",
+      "merger": "requester",
+      "n": 1
+    },
+    {
+      "agent": "Google_Jules",
+      "outcome": "same",
+      "merger": "different",
+      "n": 3
+    },
+    {
+      "agent": "Google_Jules",
+      "outcome": "same",
+      "merger": "requester",
+      "n": 32
+    },
+    {
+      "agent": "OpenAI_Codex",
+      "outcome": "none",
+      "merger": "different",
+      "n": 21
+    },
+    {
+      "agent": "OpenAI_Codex",
+      "outcome": "none",
+      "merger": "requester",
+      "n": 19
+    },
+    {
+      "agent": "OpenAI_Codex",
+      "outcome": "other",
+      "merger": "different",
+      "n": 7
+    },
+    {
+      "agent": "OpenAI_Codex",
+      "outcome": "other",
+      "merger": "requester",
+      "n": 3
+    },
+    {
+      "agent": "OpenAI_Codex",
+      "outcome": "same",
+      "merger": "different",
+      "n": 95
+    },
+    {
+      "agent": "OpenAI_Codex",
+      "outcome": "same",
+      "merger": "requester",
+      "n": 66
+    }
+  ],
+  "checks": {
+    "all": {
+      "n": 1594,
+      "matches": 1355,
+      "repos": 722,
+      "repo_mean_pct": 81.17
+    },
+    "exact_time": {
+      "n": 1562,
+      "matches": 1334,
+      "repos": 712,
+      "repo_mean_pct": 81.35
+    },
+    "no_dismissals": {
+      "n": 1555,
+      "matches": 1337,
+      "repos": 696,
+      "repo_mean_pct": 82.4
+    },
+    "exclude_copilot": {
+      "n": 478,
+      "matches": 298,
+      "repos": 268,
+      "repo_mean_pct": 61.03
+    },
+    "one_request": {
+      "n": 1150,
+      "matches": 949,
+      "repos": 618,
+      "repo_mean_pct": 79.99
+    },
+    "multiple_requests": {
+      "n": 444,
+      "matches": 406,
+      "repos": 221,
+      "repo_mean_pct": 86.46
+    },
+    "late_period": {
+      "n": 797,
+      "matches": 661,
+      "repos": 364,
+      "repo_mean_pct": 77.63
+    }
+  },
+  "overlap": {
+    "repos": 9,
+    "copilot_n": 82,
+    "remaining_n": 21,
+    "min_three": 1,
+    "higher": 2,
+    "equal": 6,
+    "lower": 1
+  }
+}

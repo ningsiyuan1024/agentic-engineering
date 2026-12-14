@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic Engineering / 合并之前</title>
+<style>
+*{box-sizing:border-box}body{max-width:1010px;margin:auto;padding:22px;background:#f6f4eb;color:#122c32;font:16px/1.75 system-ui,sans-serif}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid;margin-bottom:44px;padding-bottom:12px}
+small,header,code{font:600 13px/1.7 monospace;letter-spacing:.04em}h1{font:500 clamp(35px,6vw,64px)/1.2 Georgia,serif;margin:8px 0 15px}
+p{max-width:760px}section{border-top:1px solid #bdc8bd;margin:40px 0;padding:24px 0}
+select{font:inherit;max-width:100%;background:transparent;color:inherit;border:1px solid;padding:7px}
+a{color:#125854}article{padding:24px;background:#122c32;color:white;margin:20px 0}
+.bar{display:flex;height:23px;background:#43636a;margin:16px 0 8px}.bar span{background:#a8edb0;transition:width .3s}
+strong{font:500 46px/1.25 Georgia;color:#a8edb0}b{font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:right;border-bottom:1px solid #bdc8bd;padding:10px 4px}td:first-child,th:first-child{text-align:left}
+td.good{color:#166044;background:#dcf1d9}td.bad{background:#ffe2c6;color:#75340d}
+h2{margin:6px 0;font-size:25px}footer{font-size:14px}
+@media(max-width:560px){body{padding:15px}table{font-size:13px}article{padding:15px}section{margin:24px 0}header{margin-bottom:25px}td,th{padding:9px 3px}}
+</style>
+<header>AGENTIC ENGINEERING　/　01–02<nav><a href="#review">评审</a><a href="#probe">行为</a><a href="https://github.com/ningsiyuan1024/agentic-engineering">GitHub ↗</a></nav></header>
+<main><small>FIELD NOTES　/　AIDEV-POP V5</small>
+<h1>合并之前</h1>
+<p>从修改请求追到合并账号，再回到代码，检查一次异常怎样改变其他页面的输出。两项实验共享同一张真实 PR。</p>
+<section id="review">
+<small>01　/　REVIEW HISTORY</small>
+<h2>缺失的批准记录</h2>
+<p>对每张已合并 PR，定位最后一次 User 账号提出的修改要求。下表只统计这之后、合并时及之前的 User 正式批准。</p>
+<div class="row"><label for="agent">按数据集标签切分</label><select id="agent"><option value="all">全部 Agent</option></select></div>
+<table><thead><tr><th>批准记录</th><th>原评审合并</th><th>其他账号</th><th>未知</th><th>合计</th></tr></thead><tbody id="matrix"></tbody></table>
+<p id="sample"></p>
+<article>
+<div class="row"><label for="check">无后续批准组 · 独立敏感性分析</label>
+<select id="check"><option value="all">全部样本</option><option value="exclude_copilot">排除 Copilot</option><option value="no_dismissals">排除撤销记录</option><option value="exact_time">合并时间完全一致</option><option value="one_request">仅一次修改要求</option><option value="multiple_requests">多次修改要求</option><option value="late_period">2026 第一季度提出</option></select></div>
+<p>最后提出修改的账号亲自合并的比例</p><div class="row"><strong id="ratio"></strong><b id="fraction"></b></div>
+<div class="bar"><span id="fill"></span></div><div id="repo"></div>
+</article>
+<p>上面的敏感性分析独立于表格筛选。无后续批准组中，只有 9 个仓库同时有 Copilot 和其他标签的样本，只有 1 个仓库两侧各有至少 3 张。跨组差异可能反映团队习惯。合并动作无法证明复核深度。</p>
+<a href="https://github.com/ningsiyuan1024/agentic-engineering/tree/main/studies/01-review">队列定义与复现 ↗</a>
+</section>
+<section id="probe">
+<small>02　/　STATICJINJA #202</small>
+<h2>一个错误模板影响了旁边的页面</h2>
+<p>原评审账号亲自合并了这张 PR。修改共享模板后，两个依赖页面依次重新渲染。一个有语法错误，另一个应该从旧内容更新为新内容。切换两者顺序，对比实测结果。</p>
+<div class="row"><label for="order">依赖页面顺序</label><select id="order"><option value="broken_first">错误页面在前</option><option value="broken_last">错误页面在后</option></select></div>
+<table><thead><tr><th>实现</th><th>单页返回</th><th>批量返回</th><th>正常页内容</th></tr></thead><tbody id="outputs"></tbody></table>
+<p id="explain"></p><p>外层捕获是实验构造的对照。结果来自固定提交的真实事件处理器，未启动文件监听线程。</p>
+<a href="https://github.com/staticjinja/staticjinja/pull/202">PR Discussion ↗</a>　<a href="https://github.com/ningsiyuan1024/agentic-engineering/tree/main/studies/02-behavior">运行探针 ↗</a>
+</section></main>
+<footer>数据来源　Li, Zhang &amp; Hassan · <a href="https://huggingface.co/datasets/hao-li/AIDev">AIDev</a> · CC BY 4.0　/　截至 2026-03-31 · 本地聚合与重算</footer>
+<script>
+const data=/*DATA*/null, probe=/*PROBE*/null;
+const el=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
+for(const name of new Set(data.matrix.map(r=>r.agent)))el('agent').add(new Option(name.replaceAll('_',' '),name));
+function matrix(){
+ const a=el('agent').value,rows=data.matrix.filter(x=>a==='all'||a===x.agent);
+ const sum=arr=>arr.reduce((v,x)=>v+x.n,0);
+ el('matrix').innerHTML=Object.entries({same:'原评审批准',other:'仅其他人批准',none:'没有后续批准'}).map(([key,label])=>{
+   const g=rows.filter(x=>x.outcome===key);
+   return '<tr><td>'+label+'</td>'+['requester','different','unknown'].map(k=>'<td>'+fmt(sum(g.filter(x=>x.merger===k)))+'</td>').join('')+'<td>'+fmt(sum(g))+'</td></tr>';
+ }).join('');
+ el('sample').textContent='共 '+fmt(sum(rows))+' 张 PR。原评审指最后一刻提出修改的任一账号。';
+}
+function check(){
+ const v=data.checks[el('check').value],pct=(100*v.matches/v.n).toFixed(2)+'%';
+ el('ratio').textContent=pct;el('fill').style.width=pct;
+ el('fraction').textContent=fmt(v.matches)+' / '+fmt(v.n)+' PR';
+ el('repo').textContent='按仓库等权　'+v.repo_mean_pct.toFixed(2)+'%　·　'+v.repos+' 个仓库';
+}
+function behavior(){
+ const k=el('order').value;
+ const cell=(ok,yes='正常',no='异常')=>'<td class="'+(ok?'good':'bad')+'">'+(ok?yes:no)+'</td>';
+ el('outputs').innerHTML=Object.entries({base:'父提交',outer:'外层捕获',merged:'合并版本'}).map(([id,label])=>{
+   const r=probe[id], [ok,text]=r[k];
+   return '<tr><td>'+label+'</td>'+cell(r.single_returns)+cell(ok)+cell(text==='new','新','旧')+'</tr>';
+ }).join('');
+ el('explain').textContent=k==='broken_first'?'外层捕获让回调正常返回，但循环已提前退出，正常页面还在显示旧内容。':'正常页先完成更新，外层捕获的局限在这个顺序下被掩盖了。';
+}
+el('agent').onchange=matrix;el('check').onchange=check;el('order').onchange=behavior;
+matrix();check();behavior();
+</script></html>

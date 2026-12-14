@@ -1,0 +1,5 @@
+{
+  "base":   {"single_returns": false, "broken_first": [false, "old"], "broken_last": [false, "new"]},
+  "outer":  {"single_returns": true,  "broken_first": [true, "old"],  "broken_last": [true, "new"]},
+  "merged": {"single_returns": true,  "broken_first": [true, "new"],  "broken_last": [true, "new"]}
+}
