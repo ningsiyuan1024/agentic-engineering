@@ -1,41 +1,42 @@
 # Agentic Engineering
 
-面向 3–30 人技术与产品团队的研发 Agent 工作台。产品目标是把团队已有的 Claude Code、Codex 等 Agent 接入同一张共享任务看板，让常规开发、代码评审和定时巡检在后台持续运行，由团队成员把关验收。
+面向 3–30 人研发团队的 Coding Agent 工程研究。沿着 Issue 到合并提交，追踪自动评审漏掉的行为变化，以及多轮返工中的重复执行。
 
-团队成员沿用自己的终端工具，任务的进度、阻塞、改动和验收记录随卡片流转。另一位同事接手时，打开卡片就能看到上一次运行改了什么、哪些检查已经通过，以及接下来需要做的决定。
+[质量研究](research/quality.md) · [返工回放](atlas/README.md) · [国内团队实践](reading/team-practices.md) · [工作台设计与原阅读清单](research/workbench.md)
 
-**当前进展**　仓库已收录四套工作流资料，以及三张 Ailoy 工单的九份实现与匿名评审。下文描述工作台的目标体验。[查看已有案例](cases/ailoy-575-577/README.md) · [架构设计](ARCHITECTURE.md) · [路线图](ROADMAP.md)
+## 01　95 分的补丁仍然丢失了异常类型
 
-## 一张任务卡上的协作
+Ailoy [#576](https://github.com/brekkylab/ailoy/issues/576) 要求工具执行失败后，模型仍能收到结果。三份实现都通过共同 Rust 用例，两位匿名评审选中了同一份补丁。它得到 95 分。
 
-产品经理建卡，写明需求和验收条件。工程师选择目标仓库、执行 Agent 和工作流。Agent 在独立工作区执行，遇到阻塞时回到卡片提问。评审人可以针对具体改动留言返工，或根据当前提交的测试结果完成验收。
+上游维护者用没有消息正文的 `ValueError()` 试了一次。模型只收到一个空的错误前缀。另一项实验把异步错误替换成空值，原 Rust 模块测试仍然通过。
 
-| 任务 | 触发方式 | 卡片上的交付物 |
-| --- | --- | --- |
-| 常规开发 | 成员分派需求或缺陷 | PR、测试结果、需要确认的行为变化 |
-| 代码评审 | PR 创建或更新 | 对应提交的评审意见、阻塞合并的问题 |
-| 定时巡检 | 按计划检查，例如每日检查主分支 CI | 新出现的失败、相关日志、待跟进事项 |
+| 证据 | 暴露的问题 | 合并时的处理 |
+|---|---|---|
+| [Python 绑定对照](https://github.com/brekkylab/ailoy/pull/643#discussion_r4736206806) | 转字符串时丢失异常类 | 保留异常类，同步修改绑定断言与示例 |
+| [异步路径变异测试](https://github.com/brekkylab/ailoy/pull/643#discussion_r4736206852) | 同步路径的测试无法约束异步错误 | 同一组断言覆盖同步和异步两条路径 |
 
-## 已有工作流与案例
+[三张工单的九份补丁](cases/ailoy-575-577/) · [原始评分](cases/ailoy-575-577/scores.csv) · [合并提交](https://github.com/brekkylab/ailoy/commit/aa0f0be713107888d6622ad70144b24864a6db42)
 
-| 工作流 | 可参考的工程实践 |
-| --- | --- |
-| [Sylan](workflows/sylan.md) | 基于 Symphony 的自有研发工作流 |
-| [Matt Pocock](workflows/matt.md) | 用原生 skills 组织工程任务 |
-| [Lauren Tan](workflows/pstack.md) | pstack 的 Skills、Playbooks 和 Principles |
-| [Addy Osmani](workflows/addy.md) | 面向软件开发的 Agent Skills |
+## 02　五组回放全部通过，仍有四种错误逃过检查
 
-[Ailoy 案例](cases/ailoy-575-577/README.md)记录了 Matt、Lauren 和 Addy 三套工作流在 Codex 上处理同一组三张工单的结果。九份实现均通过对应的共同 Rust 行为用例，匿名评审进一步比较了兼容性、接口设计和回归测试。这组材料提供了工作台验收环节的具体样本。
+针对重复评审、反馈冲突、自触发、发布回执和跨仓联调，构造了 5 组事件序列。按操作和 SHA 去重会漏掉 4 次必要执行。加入上下文后，策略满足了 18 个预设决策，但会在维护者推翻旧意见时继续暂挂，也会让迟到的超时覆盖已确认的回执。
 
-## 文章精选
+修复后对同一个控制器注入 10 种单点错误。原五组回放检出 **6/10**，再加入四组边界序列后检出 **10/10**。这是定向回归实验，不能估算线上缺陷率。
 
-| 主题 | 文章 |
-| --- | --- |
-| 工作流设计 | [Lauren Tan · pstack](https://github.com/cursor/plugins/tree/005d8f6e8ec057b738adcd08a08b30db0478402d/pstack) |
-| 工作流设计 | [Matt Pocock · ask-matt](https://github.com/mattpocock/skills/blob/main/skills/engineering/ask-matt/SKILL.md) |
-| 开源维护实践 | [Armin Ronacher · Building Pi With Pi](https://lucumr.pocoo.org/2026/5/24/pi-oss/)：用 Pi 维护 Pi，独立核查 Issue，再由维护者逐个审阅并行调查的结果。 |
-| 软件工厂 | [LobeHub 一线复盘：实践 Super-Agent 半年后，我们对于 Agent 工程的思考](https://hub.baai.ac.cn/view/59827) |
-| 全栈开发实践 | [CodeBuddy 三位一体 AI 全栈开发落地实践](https://mp.weixin.qq.com/s/v92Bl-W9hp65eb5TBfNlrA) |
-| 团队研发工程化 | [AI Coding之后：搜广推团队的研发工程化探索](https://mp.weixin.qq.com/s/JlutOxhygXwdktGBVvaT9w) |
-| 成本与效能 | [Uber · Running a Software Factory Efficiently at Uber Scale](https://www.uber.com/us/en/blog/efficient-software-factory/) |
-| 验证、审查与上线 | [美团 · 31 万行代码 AI 重构](https://tech.meituan.com/2026/05/07/Agent-AI-Coding.html) |
+[逐事件对照](atlas/) · [变异测试源码](atlas/quality.js) · [另一组证据 · Harbor 2/8 → 5/8 → 8/8](cases/harbor-4219.md)
+
+## 复现
+
+下载[仓库压缩包](https://github.com/ningsiyuan1024/agentic-engineering/archive/refs/heads/main.zip)，解压后打开 `atlas/index.html`。可调整五项评审权重、揭晓匿名作者，或逐步回放五个场景。无需 API Key。
+
+```sh
+python3 atlas/measure.py --check
+node atlas/test.js
+node atlas/quality.js
+```
+
+## 工程背景
+
+[自用 Symphony 工作流](workflows/sylan.md) · [Matt Pocock](workflows/matt.md) · [Lauren Tan](workflows/pstack.md) · [Addy Osmani](workflows/addy.md)
+
+[架构](ARCHITECTURE.md) · [技术决策](DECISIONS.md) · [工作台路线图](ROADMAP.md)。云端常驻、跨仓调度与遥测属于工作台设计。当前可运行范围为本地分析与事件回放。
